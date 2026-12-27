@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
 )
 
 const (
@@ -9,32 +12,88 @@ const (
 	CHUNKS = 8
 )
 
-// generateRandomElements generates random elements.
+// generateRandomElements возвращает случайные числа от 1 до 1 000 000.
 func generateRandomElements(size int) []int {
-	// ваш код здесь
+	if size <= 0 {
+		return nil
+	}
+
+	data := make([]int, size)
+
+	for i := range data {
+		data[i] = rand.Intn(1_000_000) + 1
+	}
+
+	return data
 }
 
-// maximum returns the maximum number of elements.
+// maximum возвращает наибольший элемент или 0 для пустого слайса.
 func maximum(data []int) int {
-	// ваш код здесь
+	if len(data) == 0 {
+		return 0
+	}
+
+	best := data[0]
+
+	for _, value := range data[1:] {
+		if value > best {
+			best = value
+		}
+	}
+
+	return best
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
+// maxChunks ищет максимумы частей слайса в отдельных горутинах.
 func maxChunks(data []int) int {
-	// ваш код здесь
+	if len(data) < CHUNKS {
+		return maximum(data)
+	}
+
+	chunkSize := len(data) / CHUNKS
+	maxima := make([]int, CHUNKS)
+
+	var wg sync.WaitGroup
+
+	for i := 0; i < CHUNKS; i++ {
+		start := i * chunkSize
+		end := start + chunkSize
+
+		if i == CHUNKS-1 {
+			end = len(data)
+		}
+
+		wg.Add(1)
+
+		go func(index int, chunk []int) {
+			defer wg.Done()
+
+			// Каждая горутина записывает результат в свою ячейку.
+			maxima[index] = maximum(chunk)
+		}(i, data[start:end])
+	}
+
+	wg.Wait()
+
+	return maximum(maxima)
 }
 
 func main() {
-	fmt.Printf("Генерируем %d целых чисел", SIZE)
-	// ваш код здесь
+	fmt.Printf("Генерируем %d целых чисел\n", SIZE)
 
-	fmt.Println("Ищем максимальное значение в один поток")
-	// ваш код здесь
+	data := generateRandomElements(SIZE)
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	start := time.Now()
+	sequential := maximum(data)
+	sequentialTime := time.Since(start).Microseconds()
 
-	fmt.Printf("Ищем максимальное значение в %d потоков", CHUNKS)
-	// ваш код здесь
+	start = time.Now()
+	parallel := maxChunks(data)
+	parallelTime := time.Since(start).Microseconds()
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Последовательно: максимум %d, время %d мкс\n",
+		sequential, sequentialTime)
+
+	fmt.Printf("%d горутин: максимум %d, время %d мкс\n",
+		CHUNKS, parallel, parallelTime)
 }
